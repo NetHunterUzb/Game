@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches request.auth.uid)
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - email: string (required, immutable)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional)
+    //   - role: string (required, enum: ['user', 'admin'])
+    //   - xp: number (required, positive)
+    //   - level: number (required, positive)
+    //   - credits: number (required, positive)
+    //   - stats: map (required)
+    //   - inventory: list (required)
+    //   - lastLogin: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "mominyu055@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'xp', 'level', 'credits', 'stats', 'inventory']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['user', 'admin'] &&
+             data.xp is number && data.xp >= 0 &&
+             data.level is number && data.level >= 1 &&
+             data.credits is number && data.credits >= 0 &&
+             data.stats is map &&
+             data.inventory is list;
+    }
+
+    function uidNotModified() {
+      return request.resource.data.uid == resource.data.uid;
+    }
+
+    function emailNotModified() {
+      return request.resource.data.email == resource.data.email;
+    }
+
+    function roleNotModified() {
+      return request.resource.data.role == resource.data.role;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Allow read if owner or admin
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Allow create if owner and setting initial role to 'user' (unless admin)
+      allow create: if isOwner(userId) && 
+                      isValidUser(request.resource.data) && 
+                      (request.resource.data.role == 'user' || isAdmin());
+      
+      // Allow update if owner (cannot change role/uid/email) or admin
+      allow update: if (isOwner(userId) && 
+                        isValidUser(request.resource.data) && 
+                        uidNotModified() && 
+                        emailNotModified() && 
+                        roleNotModified()) || 
+                       isAdmin();
+                       
+      // Allow delete only for admin
+      allow delete: if isAdmin();
+    }
+
+    match /messages/{messageId} {
+      // Allow read if recipient or admin
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.to || isAdmin());
+      
+      // Allow create if sender is authenticated and from matches their UID
+      allow create: if isAuthenticated() && request.resource.data.from == request.auth.uid;
+      
+      // Allow update if admin (e.g. marking as read)
+      allow update: if isAdmin();
+      
+      // Allow delete only for admin
+      allow delete: if isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user information, stats, and role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email", "description": "User email" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "photoURL": { "type": "string", "description": "User profile photo URL" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User role" },
+        "xp": { "type": "integer", "description": "Total experience points" },
+        "level": { "type": "integer", "description": "Security level" },
+        "credits": { "type": "integer", "description": "In-game currency" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "hacks": { "type": "integer" },
+            "dodges": { "type": "integer" },
+            "leaks": { "type": "integer" },
+            "streams": { "type": "integer" },
+            "breaks": { "type": "integer" },
+            "sniffers": { "type": "integer" }
+          }
+        },
+        "inventory": { "type": "array", "items": { "type": "string" } },
+        "lastLogin": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "xp", "level", "credits"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Internal communication between users and admin.",
+      "type": "object",
+      "properties": {
+        "from": { "type": "string" },
+        "fromEmail": { "type": "string" },
+        "to": { "type": "string" },
+        "toEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["from", "to", "subject", "body", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User documents containing profile and stats."
+    },
+    "/messages/{messageId}": {
+      "schema": "Message",
+      "description": "User and Admin messages"
+    }
+  }
+}
